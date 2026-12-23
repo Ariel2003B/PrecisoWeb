@@ -19,8 +19,15 @@ class ConsultarPasajerosWialon implements ShouldQueue
     public int $tries   = 3;
     public int $backoff = 30;
 
-    public function __construct(public readonly int $hojaId)
+    // Se declara aparte para que los trabajos ya encolados conserven el valor por defecto
+    public bool $soloPendientes = false;
+
+    /**
+     * @param bool $soloPendientes  Consultar solo las vueltas sin pasajeros (0 o vacías)
+     */
+    public function __construct(public readonly int $hojaId, bool $soloPendientes = false)
     {
+        $this->soloPendientes = $soloPendientes;
     }
 
     public function handle(PasajerosService $pasajeros): void
@@ -54,6 +61,11 @@ class ConsultarPasajerosWialon implements ShouldQueue
         $tz            = new \DateTimeZone('America/Guayaquil');
 
         foreach ($hoja->producciones as $prod) {
+            // No tocar las vueltas que ya tienen pasajeros (incluye correcciones a mano)
+            if ($this->soloPendientes && (int) $prod->pasajeros_subida > 0) {
+                continue;
+            }
+
             // Saltar vueltas sin horas registradas
             if (empty($prod->hora_subida) || empty($prod->hora_bajada)) {
                 Log::info('ConsultarPasajerosWialon: vuelta sin horas, se omite', [
@@ -74,6 +86,11 @@ class ConsultarPasajerosWialon implements ShouldQueue
                 // Si la bajada cae al día siguiente (ruta de madrugada)
                 if ($fin->lessThanOrEqualTo($inicio)) {
                     $fin->addDay();
+                }
+
+                // Una vuelta sin terminar daría un conteo parcial que ya no se volvería a consultar
+                if ($this->soloPendientes && $fin->isFuture()) {
+                    continue;
                 }
 
                 $resultado = $pasajeros->contarPasajeros($token, $placa, $inicio, $fin);

@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Jobs\ConsultarPasajerosWialon;
 use Illuminate\Http\Request;
 use App\Models\HojaTrabajo;
 use App\Models\ProduccionUsuario;
@@ -300,6 +301,51 @@ class ReporteProduccionController extends Controller
     }
 
 
+
+    /**
+     * Encola la consulta de pasajeros de las vueltas que siguen en 0,
+     * con los mismos filtros de la pantalla de recaudo.
+     */
+    public function consultarPasajerosPendientes(Request $request)
+    {
+        $filtros = $request->validate([
+            'fecha_inicio' => 'required|date',
+            'fecha_fin'    => 'required|date',
+            'ruta'         => 'nullable|integer',
+        ]);
+
+        $user = auth()->user();
+        $volver = redirect()->route('recaudo.index', array_filter($filtros));
+
+        if (trim($user->empresa->TOKEN_PASAJEROS ?? '') === '') {
+            return $volver->with('error', 'La empresa no tiene configurado el token de pasajeros.');
+        }
+
+        [$desde, $hasta] = [$filtros['fecha_inicio'], $filtros['fecha_fin']];
+        if ($desde > $hasta) {
+            [$desde, $hasta] = [$hasta, $desde];
+        }
+
+        $hojas = HojaTrabajo::whereBetween('fecha', [$desde, $hasta])
+            ->whereHas('ruta', fn($q) => $q->where('EMP_ID', $user->EMP_ID))
+            ->when(!empty($filtros['ruta']), fn($q) => $q->where('id_ruta', $filtros['ruta']))
+            ->whereHas('producciones', function ($q) {
+                $q->where(fn($p) => $p->whereNull('pasajeros_subida')->orWhere('pasajeros_subida', 0))
+                    ->whereNotNull('hora_subida')
+                    ->whereNotNull('hora_bajada');
+            })
+            ->pluck('id_hoja');
+
+        foreach ($hojas as $idHoja) {
+            ConsultarPasajerosWialon::dispatch($idHoja, true);
+        }
+
+        if ($hojas->isEmpty()) {
+            return $volver->with('success', 'No hay vueltas en 0 para consultar.');
+        }
+
+        return $volver->with('success', "Se envió a consultar {$hojas->count()} hoja(s) con vueltas en 0. Recarga en unos minutos.");
+    }
 
     public function recaudoIndex(Request $request)
     {

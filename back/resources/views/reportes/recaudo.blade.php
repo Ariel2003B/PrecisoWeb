@@ -47,7 +47,22 @@
                     </div>
                 </form>
 
+                @foreach (['success' => 'success', 'error' => 'danger'] as $clave => $color)
+                    @if (session($clave))
+                        <div class="alert alert-{{ $color }} py-2 small">{{ session($clave) }}</div>
+                    @endif
+                @endforeach
+
                 @if (isset($produccionPorUnidad))
+                    <form method="POST" action="{{ route('recaudo.pasajeros') }}" class="mb-2 text-end"
+                          onsubmit="this.querySelector('button').disabled = true;">
+                        @csrf
+                        <input type="hidden" name="fecha_inicio" value="{{ request('fecha_inicio') }}">
+                        <input type="hidden" name="fecha_fin" value="{{ request('fecha_fin') }}">
+                        <input type="hidden" name="ruta" value="{{ request('ruta') }}">
+                        <button type="submit" class="btn btn-warning btn-sm">Consultar pasajeros en 0</button>
+                    </form>
+
                     @php
                         $hayTickets = $ticketTipos->count() > 0;
                         $totalA = 0; // Producción Conductor

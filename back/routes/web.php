@@ -196,6 +196,7 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('/produccion/{id}/pasajeros', [HojaTrabajoController::class, 'actualizarPasajeros'])->name('produccion.pasajeros.update');
     //Route::get('/reporte-global', [ReporteProduccionController::class, 'verReporteGlobal'])->name('reporte.global');
     Route::get('/recaudo', [ReporteProduccionController::class, 'recaudoIndex'])->name('recaudo.index');
+    Route::post('/recaudo/consultar-pasajeros', [ReporteProduccionController::class, 'consultarPasajerosPendientes'])->name('recaudo.pasajeros');
     Route::get('/recaudo/excel', [ReporteProduccionController::class, 'generarExcel'])->name('recaudo.excel');
     Route::get('/recaudo/pdf', [ReporteProduccionController::class, 'generarPDF'])->name('recaudo.pdf');
     Route::post('/generar-reporte-global', [ReporteProduccionController::class, 'generarReporteGlobal'])->name('reporte.global');
