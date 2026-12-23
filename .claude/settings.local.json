@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" \"http://precisogps.com/api/conductores\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" \"http://precisogps.com/api/unidad/1/placa\")",
+      "Bash(curl -s \"http://precisogps.com/api/unidad/1/placa\")",
+      "Bash(curl -s -w \"\\\\nHTTP: %{http_code}\" -X POST \"https://precisobus.precisogps.com:8443/api/app/mis-vueltas\" -H \"Content-Type: application/json\" -d '{\"placa\":\"PAB1708\"}')",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" \"http://precisogps.com/api/hoja-chofer/1\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" \"http://precisogps.com/api/hojas?fecha=2026-11-07\")"
+    ]
+  }
+}

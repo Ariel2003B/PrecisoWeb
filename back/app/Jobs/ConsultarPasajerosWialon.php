@@ -3,7 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\HojaTrabajo;
-use App\Services\WialonService;
+use App\Services\PasajerosService;
 use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -23,18 +23,29 @@ class ConsultarPasajerosWialon implements ShouldQueue
     {
     }
 
-    public function handle(WialonService $wialon): void
+    public function handle(PasajerosService $pasajeros): void
     {
-        $hoja = HojaTrabajo::with(['unidad', 'ruta', 'producciones'])->find($this->hojaId);
+        $hoja = HojaTrabajo::with(['unidad', 'ruta.empresa', 'producciones'])->find($this->hojaId);
 
         if (!$hoja) {
             Log::warning('ConsultarPasajerosWialon: hoja no encontrada', ['hoja_id' => $this->hojaId]);
             return;
         }
 
-        $idWialon = $hoja->unidad->idWialon ?? null;
-        if (!$idWialon) {
-            Log::info('ConsultarPasajerosWialon: unidad sin idWialon, se omite', ['hoja_id' => $this->hojaId]);
+        // El endpoint espera la placa sin guiones ni espacios (ej. PAE3370)
+        $placa = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $hoja->unidad->placa ?? ''));
+        if ($placa === '') {
+            Log::info('ConsultarPasajerosWialon: unidad sin placa, se omite', ['hoja_id' => $this->hojaId]);
+            return;
+        }
+
+        // Cada empresa (la dueña de la ruta) tiene su propio token
+        $token = trim($hoja->ruta->empresa->TOKEN_PASAJEROS ?? '');
+        if ($token === '') {
+            Log::warning('ConsultarPasajerosWialon: empresa sin token de pasajeros, se omite', [
+                'hoja_id' => $this->hojaId,
+                'emp_id'  => $hoja->ruta->EMP_ID ?? null,
+            ]);
             return;
         }
 
@@ -42,63 +53,63 @@ class ConsultarPasajerosWialon implements ShouldQueue
         $fecha         = $hoja->fecha; // Y-m-d
         $tz            = new \DateTimeZone('America/Guayaquil');
 
-        $sid = $wialon->login();
+        foreach ($hoja->producciones as $prod) {
+            // Saltar vueltas sin horas registradas
+            if (empty($prod->hora_subida) || empty($prod->hora_bajada)) {
+                Log::info('ConsultarPasajerosWialon: vuelta sin horas, se omite', [
+                    'hoja_id'    => $this->hojaId,
+                    'nro_vuelta' => $prod->nro_vuelta,
+                ]);
+                continue;
+            }
 
-        try {
-            foreach ($hoja->producciones as $prod) {
-                // Saltar vueltas sin horas registradas
-                if (empty($prod->hora_subida) || empty($prod->hora_bajada)) {
-                    Log::info('ConsultarPasajerosWialon: vuelta sin horas, se omite', [
+            try {
+                // Normalizar a HH:MM sin importar si la BD guarda HH:MM:SS
+                $horaSubida = substr($prod->hora_subida, 0, 5);
+                $horaBajada = substr($prod->hora_bajada, 0, 5);
+
+                $inicio = Carbon::createFromFormat('Y-m-d H:i', "{$fecha} {$horaSubida}", $tz);
+                $fin    = Carbon::createFromFormat('Y-m-d H:i', "{$fecha} {$horaBajada}", $tz);
+
+                // Si la bajada cae al día siguiente (ruta de madrugada)
+                if ($fin->lessThanOrEqualTo($inicio)) {
+                    $fin->addDay();
+                }
+
+                $resultado = $pasajeros->contarPasajeros($token, $placa, $inicio, $fin);
+
+                // Sin datos del contador: no sobrescribir lo que ya tenga la vuelta
+                if (!$resultado['has_data']) {
+                    Log::info('ConsultarPasajerosWialon: sin datos de pasajeros, se omite', [
                         'hoja_id'    => $this->hojaId,
                         'nro_vuelta' => $prod->nro_vuelta,
                     ]);
                     continue;
                 }
 
-                try {
-                    // Normalizar a HH:MM sin importar si la BD guarda HH:MM:SS
-                    $horaSubida = substr($prod->hora_subida, 0, 5);
-                    $horaBajada = substr($prod->hora_bajada, 0, 5);
+                $prod->update([
+                    'pasajeros_subida' => $resultado['upp'],
+                    'pasajeros_bajada' => $resultado['downp'],
+                    'valor_pasajeros'  => round($resultado['upp'] * $valorPasajero, 2),
+                ]);
 
-                    $inicio = Carbon::createFromFormat('Y-m-d H:i', "{$fecha} {$horaSubida}", $tz)->timestamp;
-                    $fin    = Carbon::createFromFormat('Y-m-d H:i', "{$fecha} {$horaBajada}", $tz)->timestamp;
-
-                    // Si la bajada cae al día siguiente (ruta de madrugada)
-                    if ($fin <= $inicio) {
-                        $fin = Carbon::createFromFormat('Y-m-d H:i', "{$fecha} {$horaBajada}", $tz)
-                            ->addDay()
-                            ->timestamp;
-                    }
-
-                    $resultado = $wialon->contarPasajeros($sid, (int)$idWialon, $inicio, $fin);
-
-                    $prod->update([
-                        'pasajeros_subida' => $resultado['upp'],
-                        'pasajeros_bajada' => $resultado['downp'],
-                        'valor_pasajeros'  => round($resultado['upp'] * $valorPasajero, 2),
-                    ]);
-
-                    Log::info('Pasajeros vuelta actualizados', [
-                        'hoja_id'    => $this->hojaId,
-                        'prod_id'    => $prod->id_produccion,
-                        'nro_vuelta' => $prod->nro_vuelta,
-                        'upp'        => $resultado['upp'],
-                        'downp'      => $resultado['downp'],
-                        'valor'      => round($resultado['upp'] * $valorPasajero, 2),
-                    ]);
-                } catch (\Throwable $e) {
-                    Log::error('ConsultarPasajerosWialon: error en vuelta', [
-                        'hoja_id'    => $this->hojaId,
-                        'prod_id'    => $prod->id_produccion ?? null,
-                        'nro_vuelta' => $prod->nro_vuelta ?? null,
-                        'mensaje'    => $e->getMessage(),
-                    ]);
-                    // Continúa con las demás vueltas si una falla
-                }
+                Log::info('Pasajeros vuelta actualizados', [
+                    'hoja_id'    => $this->hojaId,
+                    'prod_id'    => $prod->id_produccion,
+                    'nro_vuelta' => $prod->nro_vuelta,
+                    'upp'        => $resultado['upp'],
+                    'downp'      => $resultado['downp'],
+                    'valor'      => round($resultado['upp'] * $valorPasajero, 2),
+                ]);
+            } catch (\Throwable $e) {
+                Log::error('ConsultarPasajerosWialon: error en vuelta', [
+                    'hoja_id'    => $this->hojaId,
+                    'prod_id'    => $prod->id_produccion ?? null,
+                    'nro_vuelta' => $prod->nro_vuelta ?? null,
+                    'mensaje'    => $e->getMessage(),
+                ]);
+                // Continúa con las demás vueltas si una falla
             }
-        } finally {
-            // Cerrar sesión Wialon siempre, incluso si hay errores
-            $wialon->logout($sid);
         }
     }
 

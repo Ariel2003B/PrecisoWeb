@@ -31,6 +31,10 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'precisogps' => [
+        'url' => env('PRECISOGPS_URL', 'https://online.precisogps.com/api/v1'),
+    ],
+
     'wialon' => [
         'token' => env('WIALON_TOKEN'),
     ],

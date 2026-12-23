@@ -246,9 +246,6 @@
 
 
 
-    <!-- Preloader -->
-    <div id="preloader"></div>
-
     <!-- Vendor JS Files -->
     <script src="{{ asset('vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
     <script src="{{ asset('vendor/php-email-form/validate.js') }}"></script>

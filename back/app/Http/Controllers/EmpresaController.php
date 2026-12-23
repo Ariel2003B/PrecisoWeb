@@ -30,6 +30,7 @@ class EmpresaController extends Controller
             'TELEFONO' => 'nullable|string|max:20',
             'CORREO' => 'nullable|email|max:600',
             'ESTADO' => 'required|string|max:1',
+            'TOKEN_PASAJEROS' => 'nullable|string|max:1000',
             'IMAGEN' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
 
         ]);
@@ -62,6 +63,7 @@ class EmpresaController extends Controller
             'TELEFONO' => 'nullable|string|max:20',
             'CORREO' => 'nullable|email|max:600',
             'ESTADO' => 'required|string|max:1',
+            'TOKEN_PASAJEROS' => 'nullable|string|max:1000',
             'IMAGEN' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
 
         ]);

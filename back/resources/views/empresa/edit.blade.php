@@ -59,6 +59,12 @@
                             value="{{ old('TOKEN', $empresa->TOKEN) }}" placeholder="Token obtenido de nimbus">
                     </div>
                     <div class="mb-3">
+                        <label for="TOKEN_PASAJEROS" class="form-label">Token de pasajeros</label>
+                        <input type="text" name="TOKEN_PASAJEROS" id="TOKEN_PASAJEROS" class="form-control"
+                            value="{{ old('TOKEN_PASAJEROS', $empresa->TOKEN_PASAJEROS) }}"
+                            placeholder="Token Bearer de la empresa para consultar pasajeros">
+                    </div>
+                    <div class="mb-3">
                         <label for="DEPOT" class="form-label">Depot</label>
                         <input type="number" name="DEPOT" id="DEPOT" class="form-control"
                             value="{{ old('DEPOT', $empresa->DEPOT) }}" placeholder="Llena solo administrador">

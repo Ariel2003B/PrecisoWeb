@@ -44,11 +44,15 @@ class EMPRESA extends Model
         'ESTADO',
         'IMAGEN',
         'TOKEN',
+        'TOKEN_PASAJEROS',
         'DEPOT',
         'VALOR_SANCION_GEOCERCA',
         'VALOR_PASAJERO',
         'tiene_tickets',
     ];
+
+    // No exponer el token en respuestas JSON de la API
+    protected $hidden = ['TOKEN_PASAJEROS'];
 
     // Relación con USUARIO
     public function usuarios()

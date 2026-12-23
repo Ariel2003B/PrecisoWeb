@@ -59,6 +59,11 @@
                             placeholder="Token obtenido de nimbus">
                     </div>
                     <div class="mb-3">
+                        <label for="TOKEN_PASAJEROS" class="form-label">Token de pasajeros</label>
+                        <input type="text" name="TOKEN_PASAJEROS" id="TOKEN_PASAJEROS" class="form-control"
+                            placeholder="Token Bearer de la empresa para consultar pasajeros">
+                    </div>
+                    <div class="mb-3">
                         <label for="DEPOT" class="form-label">Depot</label>
                         <input type="number" name="DEPOT" id="DEPOT" class="form-control"
                             placeholder="Llena solo administrador">
